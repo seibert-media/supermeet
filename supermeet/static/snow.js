@@ -3,6 +3,8 @@
 SNOW_FLAKES = 100;
 SNOW_BUCKET = 2; // px of title width per pile height bucket
 SNOW_SLOPE = 2; // px height difference between buckets before snow slides off
+SNOW_SLOT_RADIUS = 2; // buckets, gaps between letters up to about 2 * radius buckets wide count as slots
+SNOW_SLOT_DEPTH = 12; // px, how much deeper than its surroundings a slot has to be
 SNOW_STICK_CHANCE = 0.25; // chance of a flake resting on a title instead of passing through
 
 snow_canvas = null;
@@ -89,7 +91,43 @@ function snow_contour(node, line) {
             }
         }
     }
-    return contour;
+    return snow_drop_slots(contour);
+}
+
+
+// tight letter spacing leaves narrow, deep slots between letters (like
+// between "V" and "S"). snow would pile up in those as thin white bars, so
+// let it fall through instead. a slot is where a morphological closing of
+// the contour (which fills pits narrower than the window) lifts it a lot.
+function snow_drop_slots(contour) {
+    const length = contour.length;
+
+    // gaps without letters count as bottomless
+    function window_extreme(values, b, pick) {
+        let result = null;
+        for (let w = Math.max(0, b - SNOW_SLOT_RADIUS); w <= Math.min(length - 1, b + SNOW_SLOT_RADIUS); w++) {
+            const value = values[w] === null ? Infinity : values[w];
+            result = result === null ? value : pick(result, value);
+        }
+        return result;
+    }
+
+    const dilated = [];
+    for (let b = 0; b < length; b++) {
+        dilated.push(window_extreme(contour, b, Math.min));
+    }
+
+    const result = contour.slice();
+    for (let b = 0; b < length; b++) {
+        if (contour[b] === null) {
+            continue;
+        }
+        const closed = window_extreme(dilated, b, Math.max);
+        if (contour[b] - closed > SNOW_SLOT_DEPTH) {
+            result[b] = null;
+        }
+    }
+    return result;
 }
 
 
