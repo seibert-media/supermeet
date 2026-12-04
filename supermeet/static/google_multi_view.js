@@ -27,7 +27,9 @@ function update_display() {
             tmp.push(make_element('p', 'startet ' + time_until(next['start'])));
             free.push({sort_key: new Date(next['start']).getTime(), content: tmp});
         } else {
-            tmp.push(make_element('h2', room));
+            title = make_element('h2', room);
+            title.className = 'no-snow'; // just the room name, no event title
+            tmp.push(title);
             tmp.push(make_element('p', 'Frei für mehr als 7 Tage'));
             free.push({sort_key: Infinity, content: tmp});
         }
