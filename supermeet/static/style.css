@@ -155,3 +155,11 @@ input[type=text], input[type=range] {
     left: 10px;
     position: fixed;
 }
+
+#snow {
+    left: 0;
+    pointer-events: none;
+    position: fixed;
+    top: 0;
+    z-index: 10;
+}
