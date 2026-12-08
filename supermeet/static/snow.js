@@ -1,4 +1,6 @@
-// christmas theme: snow falling from the top, piling up on the event titles
+// snow falling from the top, piling up on the event titles. white at
+// christmas, colourful confetti on Rosenmontag, Faschingsdienstag and the
+// celebrations from the config.
 
 SNOW_FLAKES = 100;
 SNOW_BUCKET = 2; // px of title width per pile height bucket
@@ -6,16 +8,62 @@ SNOW_SLOPE = 2; // px height difference between buckets before snow slides off
 SNOW_SLOT_RADIUS = 2; // buckets, gaps between letters up to about 2 * radius buckets wide count as slots
 SNOW_SLOT_DEPTH = 12; // px, how much deeper than its surroundings a slot has to be
 SNOW_STICK_CHANCE = 0.25; // chance of a flake resting on a title instead of passing through
+SNOW_COLOURS = {
+    christmas: ['#FFFFFF'],
+    confetti: ['#E53935', '#FDD835', '#43A047', '#1E88E5', '#8E24AA', '#FB8C00', '#EC407A'],
+};
 
 snow_canvas = null;
 snow_ctx = null;
 snow_flakes = [];
 snow_piles = {};
+snow_theme_name = null;
 
 
-function snow_season() {
+// easter sunday, anonymous gregorian algorithm (meeus/jones/butcher)
+function snow_easter(year) {
+    const a = year % 19;
+    const b = Math.floor(year / 100);
+    const c = year % 100;
+    const d = Math.floor(b / 4);
+    const e = b % 4;
+    const f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4);
+    const k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31);
+    const day = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(year, month - 1, day);
+}
+
+
+function snow_same_day(a, b) {
+    return a.getFullYear() == b.getFullYear() && a.getMonth() == b.getMonth() && a.getDate() == b.getDate();
+}
+
+
+// which theme to show today, or null for none. confetti wins over christmas.
+function snow_theme() {
     const now = new Date();
-    return now.getMonth() == 11 && now.getDate() <= 26;
+    const month_day = String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    if (typeof SNOW_CELEBRATIONS !== 'undefined' && SNOW_CELEBRATIONS.indexOf(month_day) >= 0) {
+        return 'confetti';
+    }
+
+    const easter = snow_easter(now.getFullYear());
+    const rosenmontag = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() - 48);
+    const faschingsdienstag = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() - 47);
+    if (snow_same_day(now, rosenmontag) || snow_same_day(now, faschingsdienstag)) {
+        return 'confetti';
+    }
+
+    if (now.getMonth() == 11 && now.getDate() <= 26) {
+        return 'christmas';
+    }
+    return null;
 }
 
 
@@ -27,6 +75,7 @@ function snow_new_flake(anywhere) {
         r: r,
         speed: 0.4 + r * 0.3,
         phase: Math.random() * Math.PI * 2,
+        colour: Math.floor(Math.random() * SNOW_COLOURS[snow_theme_name].length),
     };
 }
 
@@ -172,7 +221,11 @@ function snow_surfaces() {
                 let pile = snow_piles[key];
                 if (!pile) {
                     const contour = snow_contour(node, rect);
-                    pile = {contour: contour, heights: new Float32Array(contour.length)};
+                    pile = {
+                        contour: contour,
+                        heights: new Float32Array(contour.length),
+                        colours: new Array(contour.length).fill(null),
+                    };
                 }
                 piles[key] = pile;
                 surfaces.push({
@@ -181,6 +234,7 @@ function snow_surfaces() {
                     width: rect.width,
                     contour: pile.contour,
                     heights: pile.heights,
+                    colours: pile.colours,
                 });
             }
         }
@@ -194,10 +248,11 @@ function snow_surfaces() {
 
 
 // let snow slide sideways until no step is steeper than SNOW_SLOPE. snow
-// sliding off the edge of a letter is lost.
+// sliding off the edge of a letter is lost, sliding snow keeps its colour.
 function snow_settle(surface, i) {
     const contour = surface.contour;
     const heights = surface.heights;
+    const colours = surface.colours;
 
     // height of the snow surface, counted upwards
     function level(b) {
@@ -226,6 +281,7 @@ function snow_settle(surface, i) {
             return;
         }
         heights[target] += amount;
+        colours[target] = colours[i];
         i = target;
     }
 }
@@ -262,6 +318,7 @@ function snow_update(surfaces) {
             const level = surface.top + surface.contour[bucket] - surface.heights[bucket];
             if (prev_bottom <= level && flake.y + flake.r > level && Math.random() < SNOW_STICK_CHANCE) {
                 surface.heights[bucket] += flake.r * 0.5;
+                surface.colours[bucket] = SNOW_COLOURS[snow_theme_name][flake.colour];
                 snow_settle(surface, bucket);
                 snow_flakes[n] = snow_new_flake(false);
                 break;
@@ -277,48 +334,41 @@ function snow_update(surfaces) {
 
 function snow_draw(surfaces) {
     snow_ctx.clearRect(0, 0, snow_canvas.width, snow_canvas.height);
-    snow_ctx.fillStyle = '#FFFFFF';
 
-    snow_ctx.beginPath();
+    // one path per colour, so christmas still needs a single fill()
+    const paths = {};
+    function path(colour) {
+        if (!paths[colour]) {
+            paths[colour] = new Path2D();
+        }
+        return paths[colour];
+    }
+
+    // one rectangle per bucket, from the top of the snow down to the letter
     for (const surface of surfaces) {
-        // one shape per letter, from the top of the snow down to the letter
-        let start = null;
-        for (let b = 0; b <= surface.contour.length; b++) {
-            if (b < surface.contour.length && surface.contour[b] !== null) {
-                if (start === null) {
-                    start = b;
-                }
+        for (let b = 0; b < surface.contour.length; b++) {
+            if (surface.contour[b] === null || surface.heights[b] <= 0) {
                 continue;
             }
-            if (start === null) {
-                continue;
-            }
-
-            snow_ctx.moveTo(surface.left + start * SNOW_BUCKET, surface.top + surface.contour[start]);
-            for (let s = start; s < b; s++) {
-                const x = surface.left + s * SNOW_BUCKET;
-                const y = surface.top + surface.contour[s] - surface.heights[s];
-                snow_ctx.lineTo(x, y);
-                snow_ctx.lineTo(x + SNOW_BUCKET, y);
-            }
-            for (let s = b - 1; s >= start; s--) {
-                const x = surface.left + s * SNOW_BUCKET;
-                const y = surface.top + surface.contour[s];
-                snow_ctx.lineTo(x + SNOW_BUCKET, y);
-                snow_ctx.lineTo(x, y);
-            }
-            snow_ctx.closePath();
-            start = null;
+            path(surface.colours[b]).rect(
+                surface.left + b * SNOW_BUCKET,
+                surface.top + surface.contour[b] - surface.heights[b],
+                SNOW_BUCKET,
+                surface.heights[b],
+            );
         }
     }
-    snow_ctx.fill();
 
-    snow_ctx.beginPath();
     for (const flake of snow_flakes) {
-        snow_ctx.moveTo(flake.x + flake.r, flake.y);
-        snow_ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        const p = path(SNOW_COLOURS[snow_theme_name][flake.colour]);
+        p.moveTo(flake.x + flake.r, flake.y);
+        p.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
     }
-    snow_ctx.fill();
+
+    for (const colour in paths) {
+        snow_ctx.fillStyle = colour;
+        snow_ctx.fill(paths[colour]);
+    }
 }
 
 
@@ -340,11 +390,7 @@ function snow_resize() {
 }
 
 
-function snow_start() {
-    if (!snow_season()) {
-        return;
-    }
-
+function snow_enable() {
     snow_canvas = make_element('canvas');
     snow_canvas.id = 'snow';
     snow_ctx = snow_canvas.getContext('2d');
@@ -352,21 +398,48 @@ function snow_start() {
     snow_resize();
     window.addEventListener('resize', snow_resize);
 
+    snow_flakes = [];
     for (let n = 0; n < SNOW_FLAKES; n++) {
         snow_flakes.push(snow_new_flake(true));
     }
     window.requestAnimationFrame(snow_frame);
+}
 
-    // displays run for weeks, stop the snow once christmas is over
-    const season_check = window.setInterval(function() {
-        if (snow_season()) {
-            return;
+
+function snow_disable() {
+    window.removeEventListener('resize', snow_resize);
+    snow_canvas.remove();
+    snow_canvas = null;
+    snow_piles = {};
+}
+
+
+// displays run for weeks without a reload, so start, stop and switch the
+// theme while the page is open. themes can last just one day.
+function snow_check_theme() {
+    const theme = snow_theme();
+    if (theme == snow_theme_name) {
+        return;
+    }
+
+    console.info('snow theme changes from ' + snow_theme_name + ' to ' + theme);
+    const previous = snow_theme_name;
+    snow_theme_name = theme;
+    if (!theme) {
+        snow_disable();
+    } else if (!previous) {
+        snow_enable();
+    } else {
+        // flakes take colours from the new palette, piles keep theirs
+        for (const flake of snow_flakes) {
+            flake.colour = flake.colour % SNOW_COLOURS[theme].length;
         }
-        console.info('christmas is over, stopping snow');
-        window.clearInterval(season_check);
-        window.removeEventListener('resize', snow_resize);
-        snow_canvas.remove();
-        snow_canvas = null;
-    }, 3600000);
+    }
+}
+
+
+function snow_start() {
+    snow_check_theme();
+    window.setInterval(snow_check_theme, 60000);
 }
 document.addEventListener('DOMContentLoaded', snow_start);

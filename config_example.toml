@@ -1,6 +1,12 @@
 impersonate_user = "supermeet@seibert-media.net"
 timezone = "Europe/Berlin"
 
+# yearly dates (MM-DD) on which the displays show confetti, in addition to
+# Rosenmontag and Faschingsdienstag
+celebrations = [
+    "05-14",
+]
+
 [multi.hq_blumenwiese]
 name = "HQ Blumenwiese"
 rooms = [
