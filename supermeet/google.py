@@ -51,8 +51,8 @@ def _profile_from_email(email):
             ):
                 profile["avatar"] = photo.get("url")
                 break
-    except Exception:
-        logger.exception(f"could not fetch profile of {email}")
+    except Exception as e:
+        logger.warning(f"could not fetch profile of {email}: {type(e).__name__}: {e}")
 
     _PROFILE_CACHE[email] = (now + _PROFILE_CACHE_TTL, profile)
     return profile
