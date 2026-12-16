@@ -40,11 +40,14 @@ def google_room_change_or_book(room_id):
 
     if request.method == "POST":
         # only ever change the event which is currently running, and only
-        # create a new one if the room is free
-        if current_event and event_id != current_event["id"]:
-            abort(400)
-        if not current_event and event_id:
-            abort(400)
+        # create a new one if the room is free. If that has changed since
+        # the form was shown, most often because it was submitted twice
+        # and the first request already did the change, leave the
+        # calendar alone and show the room as it is now.
+        if (current_event and event_id != current_event["id"]) or (
+            not current_event and event_id
+        ):
+            return redirect(url_for("room_view", room_id=room_id))
 
         if "end_now" in request.form:
             if not current_event:
