@@ -15,6 +15,13 @@ def google_room_change_or_book(room_id):
     if room_id not in CONFIG["rooms"]["google"]:
         abort(404)
 
+    # keep the LED opt-in of the room view (see room_view.py) on the way back
+    room_view_url = url_for(
+        "room_view",
+        room_id=room_id,
+        led="1" if request.args.get("led") == "1" else None,
+    )
+
     g = GoogleAPI()
     current_event = None
     next_event_date = datetime.now(UTC) + timedelta(days=14)
@@ -47,7 +54,7 @@ def google_room_change_or_book(room_id):
         if (current_event and event_id != current_event["id"]) or (
             not current_event and event_id
         ):
-            return redirect(url_for("room_view", room_id=room_id))
+            return redirect(room_view_url)
 
         if "end_now" in request.form:
             if not current_event:
@@ -82,7 +89,7 @@ def google_room_change_or_book(room_id):
                 )
             except Exception:
                 logger.exception(f"failed creating event in calendar {room_id}")
-        return redirect(url_for("room_view", room_id=room_id))
+        return redirect(room_view_url)
 
     slider_value = 60
     if current_event:
@@ -103,5 +110,6 @@ def google_room_change_or_book(room_id):
         minutes_until_next_event=minutes_until_next_event,
         room_id=room_id,
         room=CONFIG["rooms"]["google"][room_id],
+        room_view_url=room_view_url,
         slider_value=slider_value,
     )

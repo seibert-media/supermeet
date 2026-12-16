@@ -41,10 +41,13 @@ function update_display() {
 
     if (num_booked == Object.keys(room_info['children']).length) {
         document.body.style.background = '#FF4400';
+        set_led('rot');
     } else if (num_booked > 0) {
         document.body.style.background = '#FFBF00';
+        set_led('gelb');
     } else {
         document.body.style.background = '#008000';
+        set_led('gruen');
     }
 
     replace_children(container, out);
