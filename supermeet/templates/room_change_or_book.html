@@ -4,7 +4,7 @@
 
 {% block head %}
         <script type="text/javascript">
-            return_url = "{{ url_for('room_view', room_id=room_id) }}";
+            return_url = "{{ room_view_url }}";
             timeout = new Date(Date.now()).getTime() + 180000;
         </script>
 {% endblock %}
@@ -31,7 +31,7 @@
                     <span id="input_minutes_debug" class="info"></span><br>
 
                     <p class="buttons">
-                        <a href="{{ url_for('room_view', room_id=room_id) }}">Zurück<span id="timeout"></span></a>
+                        <a href="{{ room_view_url }}">Zurück<span id="timeout"></span></a>
                         <input type="submit" value="Jetzt buchen">
                     </p>
                 </fieldset>

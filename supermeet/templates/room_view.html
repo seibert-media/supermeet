@@ -13,13 +13,19 @@
             app_startup = {{ app_startup }};
 {% if room_type == "google" %}
             api_room_events = "{{ url_for('api_google_room_events', room_id=room_id) }}";
-            booking_link = "{{ url_for('google_room_change_or_book', room_id=room_id) }}";
+            booking_link = "{{ url_for('google_room_change_or_book', room_id=room_id, led='1' if led_enabled else None) }}";
 {% elif room_type == "anny" %}
             api_room_events = "{{ url_for('api_anny_details', resource=room_id) }}";
             booking_link = null;
 {% endif %}
         </script>
+{% if led_enabled %}
         <script src="{{ url_for('static', filename='led.js') }}"></script>
+{% else %}
+        <script type="text/javascript">
+            function set_led(preset) {}
+        </script>
+{% endif %}
 {% if room_type == "google" %}
         <script src="{{ url_for('static', filename='google_view.js') }}"></script>
 {% elif room_type == "anny" %}
