@@ -67,8 +67,10 @@ function update_display() {
 
     if (current) {
         document.body.style.background = '#FF4400';
+        set_led('rot');
     } else {
         document.body.style.background = '#008000';
+        set_led('gruen');
     }
 
     replace_children(container, out);

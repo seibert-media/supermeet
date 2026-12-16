@@ -19,6 +19,7 @@
             booking_link = null;
 {% endif %}
         </script>
+        <script src="{{ url_for('static', filename='led.js') }}"></script>
 {% if room_type == "google" %}
         <script src="{{ url_for('static', filename='google_view.js') }}"></script>
 {% elif room_type == "anny" %}
